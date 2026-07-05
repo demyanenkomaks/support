@@ -18,9 +18,7 @@
   * [DateValidate](#datevalidate) - валидация даты
   * [TimeValidate](#timevalidate) - валидация времени
   * [DateTimeValidate](#datetimevalidate) - валидация даты и времени
-  * [ImageValidate](#imagevalidate) - валидация изображений
-  * [VideoValidate](#videovalidate) - валидация видео
-  * [DocumentValidate](#documentvalidate) - валидация документов
+  * [FileValidate](#filevalidate) - валидация файлов (расширение, MIME, размер, magic bytes)
 * [Форматирование даты и времени (TemporalFormat)](#форматирование-даты-и-времени-temporalformat)
 * [Вспомогательные функции](#вспомогательные-функции)
 * [Тестирование](#тестирование)
@@ -55,7 +53,17 @@ php artisan vendor:publish --tag="support-translations"
 use Maksde\Support\Contracts\Validation\EmailValidate;
 
 'email' => ['required', new EmailValidate],
+
+// Только указанные доменные зоны
+'email' => ['required', new EmailValidate(tlds: ['ru', 'com', 'рф'])],
 ```
+
+**Параметры конструктора:**
+- `tlds` (`list<string>|null`) — допустимые доменные зоны; `null` — любая из списка `DomainZone` (1300+ TLD)
+
+**Проверка TLD:**
+- Без параметра — TLD должен существовать в `DomainZone`
+- С параметром `tlds` — TLD должен входить в переданный список (регистр не важен)
 
 **Регулярное выражение:**
 ```regex
@@ -94,9 +102,8 @@ use Maksde\Support\Contracts\Validation\EmailValidate;
    - Доменная часть ≤ 253 символа
 
 6. **Проверка валидности доменной зоны (TLD):**
-   - Проверка осуществляется через класс `DomainZone`
-   - Поддерживаются все официальные TLD (более 1300 зон)
-   - Включая кириллические: `.рф`, `.бел`, `.срб`, `.укр`, `.рус`
+   - Без параметра `tlds` — проверка через класс `DomainZone` (1300+ официальных TLD, включая `.рф`, `.бел`, `.срб`, `.укр`, `.рус`)
+   - С параметром `tlds` — TLD должен входить в переданный список
 
 > 📖 **Детальная документация:**  
 > - [Анализ валидации Email](docs/EMAIL_VALIDATION_ANALYSIS.md) - разбор регулярного выражения и результаты тестирования  
@@ -348,169 +355,67 @@ use Maksde\Support\Contracts\Validation\DateTimeValidate;
 
 ---
 
-### ImageValidate
+### FileValidate
 
-Валидация загружаемых изображений. Проверяет расширение файла, MIME-тип и размер.
+Единое правило валидации загружаемых файлов. Проверяет расширение, MIME-тип, размер и сигнатуру (magic bytes) по реестру `FileExtensionMap`.
 
 **Пример использования:**
 ```php
-use Maksde\Support\Contracts\Validation\ImageValidate;
+use Maksde\Support\Contracts\Validation\FileValidate;
 
-// Использование с настройками по умолчанию из конфига
-'image' => ['required', 'file', new ImageValidate],
+// Тип из конфига: image, video, document (и опционально form)
+'photo' => ['required', 'file', new FileValidate(type: 'image')],
+'video' => ['nullable', 'file', new FileValidate(type: 'video')],
 
-// Переопределение параметров
-'avatar' => ['required', 'file', new ImageValidate(
-    extensions: ['jpg', 'png'],           // только JPG и PNG
-    mimes: ['image/jpeg', 'image/png'],   // соответствующие MIME-типы
-    maxSize: 5120                         // 5 MB в килобайтах
+// Кастомный набор расширений
+'attachment' => ['required', 'file', new FileValidate(
+    extensions: ['pdf', 'png'],
+    maxSize: 5120, // KB
 )],
+
+// Переопределение maxSize для типа
+'avatar' => ['required', 'file', new FileValidate(type: 'image', maxSize: 5120)],
 ```
 
 **Проверки:**
-- Расширение файла должно быть одним из разрешенных (по умолчанию: `jpg`, `jpeg`, `png`, `heic`, `webp`)
-- MIME-тип файла должен соответствовать одному из разрешенных (по умолчанию: `image/jpeg`, `image/png`, `image/heic`, `image/webp`)
-- Размер файла не должен превышать максимальный (по умолчанию: 10 МБ / 10240 KB)
-- Проверка MIME-типа гарантирует, что расширение файла соответствует его реальному содержимому
+1. Расширение файла — из конфига типа или переданного списка
+2. MIME-тип — из реестра `Maksde\Support\Validation\FileExtensionRegistry` (по расширению)
+3. Размер — не больше `max_size` (KB)
+4. Сигнатура — magic bytes для ~55 форматов (изображения, видео, аудио, документы, архивы, шрифты)
 
 **Параметры конструктора:**
-- `extensions` (array|null) - массив разрешенных расширений файла. Если `null`, берутся значения из конфига
-- `mimes` (array|null) - массив разрешенных MIME-типов. Если `null`, берутся значения из конфига
-- `maxSize` (int|null) - максимальный размер файла в килобайтах. Если `null`, берется значение из конфига
+- `type` (string|null) — ключ в `support.validate.file` (`image`, `video`, `document`, …)
+- `extensions` (array|null) — кастомный список ext (обязателен вместе с `maxSize`, если `type` не задан)
+- `mimes` (array|null) — override MIME; по умолчанию из реестра
+- `maxSize` (int|null) — KB; для типа берётся из конфига, для кастомного набора обязателен
 
-**Настройки в конфиге:**
+**Настройки в конфиге** (MIME и сигнатуры — в коде, не в конфиге):
 ```php
 'validate' => [
     'file' => [
         'image' => [
-            'extensions' => ['jpg', 'jpeg', 'png', 'heic', 'webp'],
-            'mimes' => ['image/jpeg', 'image/png', 'image/heic', 'image/webp'],
-            'max_size' => 10240, // KB (10 MB)
+            'extensions' => ['jpg', 'jpeg', 'png', 'gif', 'webp', 'heic', 'avif'],
+            'max_size' => 10240,
         ],
-    ],
-],
-```
-
-**Типы ошибок:**
-- `image.extension` - файл имеет недопустимое расширение
-- `image.mime` - MIME-тип файла не соответствует разрешенным (файл не является изображением или подделан)
-- `image.size` - размер файла превышает максимально допустимый
-
----
-
-### VideoValidate
-
-Валидация загружаемых видеофайлов. Проверяет расширение файла, MIME-тип и размер.
-
-**Пример использования:**
-```php
-use Maksde\Support\Contracts\Validation\VideoValidate;
-
-// Использование с настройками по умолчанию из конфига
-'video' => ['nullable', 'file', new VideoValidate],
-
-// Переопределение параметров
-'promo_video' => ['required', 'file', new VideoValidate(
-    extensions: ['mp4'],                  // только MP4
-    mimes: ['video/mp4'],                 // только video/mp4
-    maxSize: 51200                        // 50 MB в килобайтах
-)],
-```
-
-**Проверки:**
-- Расширение файла должно быть одним из разрешенных (по умолчанию: `mp4`, `webm`, `hevc`)
-- MIME-тип файла должен соответствовать одному из разрешенных (по умолчанию: `video/mp4`, `video/webm`, `video/h265`)
-- Размер файла не должен превышать максимальный (по умолчанию: 20 МБ / 20480 KB)
-- Проверка MIME-типа гарантирует, что расширение файла соответствует его реальному содержимому
-
-**Параметры конструктора:**
-- `extensions` (array|null) - массив разрешенных расширений файла. Если `null`, берутся значения из конфига
-- `mimes` (array|null) - массив разрешенных MIME-типов. Если `null`, берутся значения из конфига
-- `maxSize` (int|null) - максимальный размер файла в килобайтах. Если `null`, берется значение из конфига
-
-**Настройки в конфиге:**
-```php
-'validate' => [
-    'file' => [
         'video' => [
-            'extensions' => ['mp4', 'webm', 'hevc'],
-            'mimes' => ['video/mp4', 'video/webm', 'video/h265'],
-            'max_size' => 20480, // KB (20 MB)
+            'extensions' => ['mp4', 'webm', 'mov', 'mkv', 'hevc'],
+            'max_size' => 20480,
         ],
-    ],
-],
-```
-
-**Типы ошибок:**
-- `video.extension` - файл имеет недопустимое расширение
-- `video.mime` - MIME-тип файла не соответствует разрешенным (файл не является видео или подделан)
-- `video.size` - размер файла превышает максимально допустимый
-
----
-
-### DocumentValidate
-
-Валидация загружаемых документов. Проверяет расширение файла, MIME-тип и размер.
-
-**Пример использования:**
-```php
-use Maksde\Support\Contracts\Validation\DocumentValidate;
-
-// Использование с настройками по умолчанию из конфига
-'document' => ['nullable', 'file', new DocumentValidate],
-
-// Переопределение параметров
-'contract' => ['required', 'file', new DocumentValidate(
-    extensions: ['pdf'],                  // только PDF
-    mimes: ['application/pdf'],           // только application/pdf
-    maxSize: 20480                        // 20 MB в килобайтах
-)],
-
-// Только Excel файлы
-'report' => ['required', 'file', new DocumentValidate(
-    extensions: ['xlsx'],
-    mimes: ['application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'],
-    maxSize: 15360  // 15 MB
-)],
-```
-
-**Проверки:**
-- Расширение файла должно быть одним из разрешенных (по умолчанию: `docx`, `xlsx`, `pdf`)
-- MIME-тип файла должен соответствовать одному из разрешенных (по умолчанию: MIME-типы для Word, Excel и PDF)
-- Размер файла не должен превышать максимальный (по умолчанию: 10 МБ / 10240 KB)
-- Проверка MIME-типа гарантирует, что расширение файла соответствует его реальному содержимому
-
-**Параметры конструктора:**
-- `extensions` (array|null) - массив разрешенных расширений файла. Если `null`, берутся значения из конфига
-- `mimes` (array|null) - массив разрешенных MIME-типов. Если `null`, берутся значения из конфига
-- `maxSize` (int|null) - максимальный размер файла в килобайтах. Если `null`, берется значение из конфига
-
-**Настройки в конфиге:**
-```php
-'validate' => [
-    'file' => [
         'document' => [
-            'extensions' => ['docx', 'xlsx', 'pdf'],
-            'mimes' => [
-                'application/vnd.openxmlformats-officedocument.wordprocessingml.document', // DOCX
-                'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',       // XLSX
-                'application/pdf',                                                          // PDF
-            ],
-            'max_size' => 10240, // KB (10 MB)
+            'extensions' => ['pdf', 'doc', 'docx', 'xls', 'xlsx', 'pptx'],
+            'max_size' => 10240,
         ],
     ],
 ],
 ```
 
 **Типы ошибок:**
-- `document.extension` - файл имеет недопустимое расширение
-- `document.mime` - MIME-тип файла не соответствует разрешенным (файл не является документом поддерживаемого типа или подделан)
-- `document.size` - размер файла превышает максимально допустимый
+- `file.extension` — недопустимое расширение
+- `file.mime` — MIME не соответствует расширению
+- `file.size` — превышен размер
+- `file.signature` — содержимое не совпадает с расширением (подделка)
 
-**Поддерживаемые типы документов:**
-- **DOCX** - Microsoft Word документы (.docx)
-- **XLSX** - Microsoft Excel таблицы (.xlsx)
-- **PDF** - PDF документы (.pdf)
+**Breaking change 4.0:** удалены `ImageValidate`, `VideoValidate`, `DocumentValidate`.
 
 ---
 
@@ -600,9 +505,8 @@ tests/
     ├── DateValidateTest.php
     ├── TimeValidateTest.php
     ├── DateTimeValidateTest.php
-    ├── ImageValidateTest.php
-    ├── VideoValidateTest.php
-    └── DocumentValidateTest.php
+    ├── FileValidateTest.php
+    └── FileExtensionRegistryTest.php
 ```
 
 Подробнее о тестах см. в [tests/README.md](tests/README.md).

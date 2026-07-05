@@ -29,18 +29,11 @@ abstract class TestCase extends BaseTestCase
         $app['config']->set('support.validate.length.phone', 11);
         $app['config']->set('support.validate.length.phone_international_min', 7);
         $app['config']->set('support.validate.length.phone_international_max', 15);
-        $app['config']->set('support.validate.file.image.extensions', ['jpg', 'jpeg', 'png', 'heic', 'webp']);
-        $app['config']->set('support.validate.file.image.mimes', ['image/jpeg', 'image/png', 'image/heic', 'image/webp']);
+        $app['config']->set('support.validate.file.image.extensions', ['jpg', 'jpeg', 'png', 'gif', 'webp', 'heic', 'avif']);
         $app['config']->set('support.validate.file.image.max_size', 10240);
-        $app['config']->set('support.validate.file.video.extensions', ['mp4', 'webm', 'hevc']);
-        $app['config']->set('support.validate.file.video.mimes', ['video/mp4', 'video/webm', 'video/h265']);
+        $app['config']->set('support.validate.file.video.extensions', ['mp4', 'webm', 'mov', 'mkv', 'hevc']);
         $app['config']->set('support.validate.file.video.max_size', 20480);
-        $app['config']->set('support.validate.file.document.extensions', ['docx', 'xlsx', 'pdf']);
-        $app['config']->set('support.validate.file.document.mimes', [
-            'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
-            'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
-            'application/pdf',
-        ]);
+        $app['config']->set('support.validate.file.document.extensions', ['pdf', 'doc', 'docx', 'xls', 'xlsx', 'pptx']);
         $app['config']->set('support.validate.file.document.max_size', 10240);
     }
 

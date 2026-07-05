@@ -82,36 +82,47 @@ return [
         ],
 
         /*
-        | Валидация файлов
-        | Параметры можно переопределить: new ImageValidate(extensions: ['jpg'], maxSize: 5120)
+        | Валидация файлов (FileValidate)
+        | MIME и сигнатуры — из FileExtensionMap; здесь только extensions и max_size (KB).
+        | Переопределение: new FileValidate(type: 'image', maxSize: 5120)
+        | Кастомный набор: new FileValidate(extensions: ['pdf', 'png'], maxSize: 5120)
         */
 
         'file' => [
 
-            // Изображения (ImageValidate)
             'image' => [
-                'extensions' => ['jpg', 'jpeg', 'png', 'heic', 'webp'],
-                'mimes' => ['image/jpeg', 'image/png', 'image/heic', 'image/webp'],
-                'max_size' => 10240, // KB (10 MB)
+                'extensions' => ['jpg', 'jpeg', 'png', 'gif', 'webp', 'heic', 'avif'],
+                'max_size' => 10240,
             ],
 
-            // Видео (VideoValidate)
             'video' => [
-                'extensions' => ['mp4', 'webm', 'hevc'],
-                'mimes' => ['video/mp4', 'video/webm', 'video/h265'],
-                'max_size' => 20480, // KB (20 MB)
+                'extensions' => ['mp4', 'webm', 'mov', 'mkv', 'hevc'],
+                'max_size' => 20480,
             ],
 
-            // Документы (DocumentValidate)
             'document' => [
-                'extensions' => ['docx', 'xlsx', 'pdf'],
-                'mimes' => [
-                    'application/vnd.openxmlformats-officedocument.wordprocessingml.document', // .docx
-                    'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',       // .xlsx
-                    'application/pdf',                                                         // .pdf
-                ],
-                'max_size' => 10240, // KB (10 MB)
+                'extensions' => ['pdf', 'doc', 'docx', 'xls', 'xlsx', 'pptx'],
+                'max_size' => 10240,
             ],
+
+            /*
+            | Полный набор для одной формы Filament — все расширения из FileExtensionMap
+            | Использование: new FileValidate(type: 'form')
+            |
+            'form' => [
+                'extensions' => [
+                    'jpg', 'jpeg', 'png', 'gif', 'webp', 'bmp', 'tif', 'tiff', 'ico',
+                    'heic', 'heif', 'avif', 'svg',
+                    'mp4', 'm4v', 'mov', 'hevc', 'webm', 'mkv', 'avi', 'wmv', 'flv', 'ogv', '3gp',
+                    'mp3', 'wav', 'ogg', 'opus', 'm4a', 'aac', 'flac',
+                    'pdf', 'doc', 'docx', 'xls', 'xlsx', 'ppt', 'pptx',
+                    'odt', 'ods', 'odp', 'rtf', 'txt', 'csv',
+                    'zip', 'rar', '7z', 'gz',
+                    'woff', 'woff2', 'ttf', 'otf',
+                ],
+                'max_size' => 20480,
+            ],
+            */
         ],
     ],
 ];

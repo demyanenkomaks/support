@@ -378,6 +378,31 @@ class EmailValidateTest extends TestCase
     }
 
     /**
+     * Тест проверки ограниченного списка TLD
+     */
+    public function test_custom_tlds_list(): void
+    {
+        $validator = new EmailValidate(tlds: ['ru', 'com', 'рф']);
+
+        $this->assertValid($validator, 'user@domain.ru');
+        $this->assertValid($validator, 'user@domain.com');
+        $this->assertValid($validator, 'user@domain.рф');
+
+        $this->assertInvalid($validator, 'user@domain.net');
+        $this->assertInvalid($validator, 'user@domain.org');
+    }
+
+    /**
+     * Тест пустого списка TLD
+     */
+    public function test_empty_tlds_list_throws(): void
+    {
+        $this->expectException(\InvalidArgumentException::class);
+
+        new EmailValidate(tlds: []);
+    }
+
+    /**
      * Тест проверки длины email
      */
     public function test_length_limits(): void

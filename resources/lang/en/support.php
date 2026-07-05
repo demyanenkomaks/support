@@ -11,6 +11,7 @@ return [
                 'local_max_length' => 'Local part of email (before @) must not be longer than :max characters.',
                 'domain_max_length' => 'Domain part of email (after @) must not be longer than :max characters.',
                 'invalid_tld' => 'The domain zone :tld is not valid.',
+                'tld_not_allowed' => 'The domain zone must be one of: :tlds.',
             ],
             'phone' => [
                 'start' => 'Phone number must start with +7.',
@@ -49,20 +50,19 @@ return [
                 'future' => 'Date and time must be in the future.',
                 'past' => 'Date and time must be in the past.',
             ],
-            'image' => [
+            'file' => [
                 'extension' => 'File must have one of the following extensions: :extensions.',
-                'mime' => 'Invalid image file type.',
-                'size' => 'Image size must not exceed :max MB.',
+                'mime' => 'Invalid file type.',
+                'size' => 'File size must not exceed :max MB.',
+                'signature' => 'File content does not match its extension.',
             ],
-            'video' => [
-                'extension' => 'File must have one of the following extensions: :extensions.',
-                'mime' => 'Invalid video file type.',
-                'size' => 'Video size must not exceed :max MB.',
-            ],
-            'document' => [
-                'extension' => 'File must have one of the following extensions: :extensions.',
-                'mime' => 'Invalid document type.',
-                'size' => 'Document size must not exceed :max MB.',
+        ],
+        'file' => [
+            'types' => [
+                'image' => 'image',
+                'video' => 'video',
+                'document' => 'document',
+                'form' => 'file',
             ],
         ],
     ],

@@ -6,6 +6,7 @@ namespace Maksde\Support\Contracts\Validation;
 
 use Closure;
 use Illuminate\Contracts\Validation\ValidationRule;
+use InvalidArgumentException;
 use Maksde\Support\DomainZone;
 
 /**
@@ -55,6 +56,7 @@ use Maksde\Support\DomainZone;
  *    - Общая длина email ≤ 255 символов
  *    - Локальная часть ≤ 64 символа
  *    - Доменная часть ≤ 253 символа
+ *    - TLD — из списка DomainZone или из переданного набора tlds
  */
 class EmailValidate implements ValidationRule
 {
@@ -83,6 +85,30 @@ class EmailValidate implements ValidationRule
      * - Может содержать дефисы только в середине
      */
     private const PATTERN = '/^(?!\.)(?!.*\.\.)([A-Za-zА-Яа-яЁё0-9_\'+\-\.]*)([A-Za-zА-Яа-яЁё0-9_+-])@([A-Za-zА-Яа-яЁё0-9]([A-Za-zА-Яа-яЁё0-9-]*[A-Za-zА-Яа-яЁё0-9])?\.)+[A-Za-zА-Яа-яЁё]{2,}$/u';
+
+    /** @var list<string>|null */
+    protected ?array $allowedTlds;
+
+    /**
+     * @param  list<string>|null  $tlds  Допустимые доменные зоны; null — любая из DomainZone
+     */
+    public function __construct(?array $tlds = null)
+    {
+        if ($tlds === null) {
+            $this->allowedTlds = null;
+
+            return;
+        }
+
+        if ($tlds === []) {
+            throw new InvalidArgumentException('EmailValidate tlds list cannot be empty.');
+        }
+
+        $this->allowedTlds = array_values(array_unique(array_map(
+            static fn (string $tld): string => mb_strtolower($tld, 'UTF-8'),
+            $tlds,
+        )));
+    }
 
     /**
      * Выполнить валидацию
@@ -139,13 +165,27 @@ class EmailValidate implements ValidationRule
         // Проверка валидности TLD (доменной зоны)
         $domainParts = explode('.', $domain);
         $tld = end($domainParts);
+        $tldNormalized = mb_strtolower($tld, 'UTF-8');
+
+        if ($this->allowedTlds !== null) {
+            if (! in_array($tldNormalized, $this->allowedTlds, true)) {
+                $fail($attribute, __('support::support.validate.errors.email.tld_not_allowed', [
+                    'tlds' => implode(', ', array_map(
+                        static fn (string $allowedTld): string => mb_strtoupper($allowedTld, 'UTF-8'),
+                        $this->allowedTlds,
+                    )),
+                ]));
+
+                return;
+            }
+
+            return;
+        }
 
         if (! DomainZone::isValidTLD($tld)) {
             $fail($attribute, __('support::support.validate.errors.email.invalid_tld', [
                 'tld' => $tld,
             ]));
-
-            return;
         }
     }
 }
