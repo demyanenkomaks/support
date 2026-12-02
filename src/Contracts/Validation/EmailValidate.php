@@ -4,6 +4,7 @@ namespace Maksde\Support\Contracts\Validation;
 
 use Closure;
 use Illuminate\Contracts\Validation\ValidationRule;
+use InvalidArgumentException;
 use Maksde\Support\DomainZone;
 
 class EmailValidate implements ValidationRule
@@ -11,101 +12,113 @@ class EmailValidate implements ValidationRule
     /**
      * Максимальная длина E-mail
      */
-    const MAX_EMAIL_LENGTH = 255;
+    public const MAX_EMAIL_LENGTH = 255;
 
     /**
-     * Максимальная длина подписи E-mail
+     * Максимальная длина подписи E-mail (локальной части до @)
      */
-    const MAX_NAME_LENGTH = 64;
+    public const MAX_NAME_LENGTH = 64;
 
     /**
-     * Максимальная длина домена E-mail
+     * Максимальная длина локальной части E-mail (до @)
      */
-    const MAX_DOMAIN_LENGTH = 253;
+    public const MAX_LOCAL_LENGTH = self::MAX_NAME_LENGTH;
+
+    /**
+     * Максимальная длина домена E-mail (после @)
+     */
+    public const MAX_DOMAIN_LENGTH = 253;
+
+    /**
+     * Регулярное выражение для валидации email с поддержкой латиницы и кириллицы
+     */
+    private const PATTERN = '/^(?!\.)(?!.*\.\.)([A-Za-zА-Яа-яЁё0-9_\'+\-\.]*)([A-Za-zА-Яа-яЁё0-9_\'+-])@([A-Za-zА-Яа-яЁё0-9]([A-Za-zА-Яа-яЁё0-9-]*[A-Za-zА-Яа-яЁё0-9])?\.)+[A-Za-zА-Яа-яЁё]{2,}$/uD';
+
+    /** @var list<string>|null */
+    protected ?array $allowedTlds;
+
+    /**
+     * @param  list<string>|null  $tlds  Допустимые доменные зоны; null — любая из DomainZone
+     */
+    public function __construct(?array $tlds = null)
+    {
+        if ($tlds === null) {
+            $this->allowedTlds = null;
+
+            return;
+        }
+
+        if ($tlds === []) {
+            throw new InvalidArgumentException('EmailValidate tlds list cannot be empty.');
+        }
+
+        $this->allowedTlds = array_values(array_unique(array_map(
+            static fn (string $tld): string => mb_strtolower($tld, 'UTF-8'),
+            $tlds,
+        )));
+    }
 
     /**
      * Run the validation rule.
      */
     public function validate(string $attribute, mixed $value, Closure $fail): void
     {
-        $validate = true;
-        $emailArray = explode('@', $value);
+        if (! is_string($value)) {
+            $fail($attribute, __('support::support.validate.errors.email'));
 
-        // Проверка формата email
-        if (count($emailArray) !== 2) {
-            $validate = false;
-        } else {
-            [$name, $domain] = $emailArray;
-            $domainArray = explode('.', $domain);
-            $domainZone = end($domainArray);
-
-            // Проверка запрещенных символов
-            if (! $this->validateCharacters($value)) {
-                $validate = false;
-            }
-
-            // Проверка формата имени и домена
-            if (! $this->validateNameAndDomain($name, $domain)) {
-                $validate = false;
-            }
-
-            // Проверка длины
-            if (! $this->validateLengths($value, $name, $domain)) {
-                $validate = false;
-            }
-
-            // Проверка зоны домена
-            if (! DomainZone::isValidTLD($domainZone)) {
-                $validate = false;
-            }
+            return;
         }
 
-        if (! $validate) {
+        $email = trim($value);
+
+        if (! preg_match(self::PATTERN, $email)) {
+            $fail($attribute, __('support::support.validate.errors.email'));
+
+            return;
+        }
+
+        $parts = explode('@', $email);
+        if (count($parts) !== 2) {
+            $fail($attribute, __('support::support.validate.errors.email'));
+
+            return;
+        }
+
+        [$local, $domain] = $parts;
+
+        if (! $this->validateLengths($email, $local, $domain)) {
+            $fail($attribute, __('support::support.validate.errors.email'));
+
+            return;
+        }
+
+        $domainParts = explode('.', $domain);
+        $tld = end($domainParts);
+        $tldNormalized = mb_strtolower($tld, 'UTF-8');
+
+        if ($this->allowedTlds !== null) {
+            if (! in_array($tldNormalized, $this->allowedTlds, true)) {
+                $fail($attribute, __('support::support.validate.errors.email'));
+            }
+
+            return;
+        }
+
+        if (! DomainZone::isValidTLD($tld)) {
             $fail($attribute, __('support::support.validate.errors.email'));
         }
     }
 
     /**
      * @param  string  $email  E-mail
-     * @return bool Прошла ли проверка
-     */
-    private function validateCharacters(string $email): bool
-    {
-        $pattern = '/[!#$%^&*\\\|\/\(\)\{\}<>[\],:;\'"`]/';
-
-        return ! preg_match($pattern, $email);
-    }
-
-    /**
-     * @param  string  $name  Подпись E-mail
+     * @param  string  $local  Локальная часть E-mail
      * @param  string  $domain  Домен E-mail
      * @return bool Прошла ли проверка
      */
-    private function validateNameAndDomain(string $name, string $domain): bool
+    private function validateLengths(string $email, string $local, string $domain): bool
     {
-        // Регулярное выражение для имени (разрешает буквы, цифры, '.', '_', '-', и '+')
-        $namePattern = '/^[\p{L}0-9]+(?:[._+-][\p{L}0-9]+)*$/u';
-
-        // Регулярное выражение для домена (разрешает только буквы, цифры, '.', '_', '-')
-        $domainPattern = '/^[\p{L}0-9]+(?:[._-][\p{L}0-9]+)*$/u';
-
-        return preg_match($namePattern, $name) === 1 && preg_match($domainPattern, $domain) === 1;
-    }
-
-    /**
-     * @param  string  $email  E-mail
-     * @param  string  $name  Подпись E-mail
-     * @param  string  $domain  Домен E-mail
-     * @return bool Прошла ли проверка
-     */
-    private function validateLengths(string $email, string $name, string $domain): bool
-    {
-        $emailCount = mb_strlen($email);
-        $nameCount = mb_strlen($name);
-        $domainCount = mb_strlen($domain);
-
-        return $emailCount <= self::MAX_EMAIL_LENGTH &&
-            $nameCount <= self::MAX_NAME_LENGTH &&
-            $domainCount <= self::MAX_DOMAIN_LENGTH;
+        return mb_strlen($email) <= self::MAX_EMAIL_LENGTH &&
+            mb_strlen($local) <= self::MAX_LOCAL_LENGTH &&
+            mb_strlen($domain) <= self::MAX_DOMAIN_LENGTH;
     }
 }
