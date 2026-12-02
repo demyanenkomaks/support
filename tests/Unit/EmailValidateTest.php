@@ -6,11 +6,12 @@ namespace Maksde\Support\Tests\Unit;
 
 use Maksde\Support\Contracts\Validation\EmailValidate;
 use Maksde\Support\Tests\TestCase;
+use stdClass;
 
 /**
  * Тесты валидации email с регулярным выражением
  *
- * Регулярное выражение: /^(?!\.)(?!.*\.\.)([A-Za-zА-Яа-яЁё0-9_'+\-\.]*)([A-Za-zА-Яа-яЁё0-9_+-])@([A-Za-zА-Яа-яЁё0-9][A-Za-zА-Яа-яЁё0-9\-]*\.)+[A-Za-zА-Яа-яЁё]{2,}$/u
+ * Регулярное выражение: /^(?!\.)(?!.*\.\.)([A-Za-zА-Яа-яЁё0-9_'+\-\.]*)([A-Za-zА-Яа-яЁё0-9_'+-])@([A-Za-zА-Яа-яЁё0-9]([A-Za-zА-Яа-яЁё0-9-]*[A-Za-zА-Яа-яЁё0-9])?\.)+[A-Za-zА-Яа-яЁё]{2,}$/uD
  */
 class EmailValidateTest extends TestCase
 {
@@ -55,7 +56,18 @@ class EmailValidateTest extends TestCase
 
             // ========== С апострофом и плюсом ==========
             'with apostrophe' => ["user'name@domain.com"], // Апостроф РАЗРЕШЕН
+            'with double apostrophe' => ["user''name@domain.com"],
+            'with triple apostrophe' => ["test'''user@domain.com"],
+            'apostrophe at start' => ["'user@domain.com"],
+            'double apostrophe at start' => ["''user@domain.com"],
+            'apostrophe at end' => ["user'@domain.com"],
+            'double apostrophe at end' => ["user''@domain.com"],
             'with plus' => ['user+tag@domain.com'],
+            'with multiple plus' => ['user+tag+filter@domain.com'],
+            'with double plus' => ['test++filter@domain.com'],
+            'plus at start' => ['+user@domain.com'],
+            'double plus at start' => ['++user@domain.com'],
+            'double plus at end' => ['user++@domain.com'],
             'with plus and apostrophe' => ["user+tag'test@domain.com"],
             'plus in local' => ['user+domain@domain.com'],
 
@@ -64,6 +76,13 @@ class EmailValidateTest extends TestCase
             'dot dash' => ['user.-name@domain.com'], // Точка и дефис
             'dash underscore' => ['user-_name@domain.com'], // Дефис и подчеркивание
             'dot underscore dash' => ['user._-name@domain.com'], // Все вместе
+            'all allowed special chars' => ["user._-'+name@domain.com"],
+            'complex allowed combination' => ["_.-+user'name'+test.-_@domain.com"],
+            'numbers and all allowed chars' => ["user_1.2-3+test'4@domain.com"],
+            'digits dashes underscores dots' => ['123-456_789.test@domain.com'],
+            'underscores start and end' => ['_user_name_@domain.com'],
+            'dashes start and end' => ['-user-name-@domain.com'],
+            'subdomains with dashes' => ['user@sub-domain-1.sub-domain-2.main-domain.org'],
 
             // ========== Кириллица ==========
             'cyrillic simple' => ['имя@домен.рф'],
@@ -83,6 +102,9 @@ class EmailValidateTest extends TestCase
 
             // ========== Валидные кириллические TLD ==========
             'cyrillic tld rf' => ['user@domain.рф'],
+            'cyrillic tld rf uppercase' => ['user@domain.РФ'],
+            'cyrillic uppercase full' => ['ПОЛЬЗОВАТЕЛЬ@ДОМЕН.РФ'],
+            'latin tld uppercase' => ['user@domain.COM'],
             'cyrillic tld bel' => ['user@domain.бел'],
             'cyrillic tld srb' => ['user@domain.срб'],
             'cyrillic tld ukr' => ['user@domain.укр'],
@@ -136,6 +158,9 @@ class EmailValidateTest extends TestCase
             'domain part after dot starts with dash' => ['user@my.-domain.com'], // Часть домена после точки начинается с дефиса
 
             // ========== Проблемы с подчеркиванием в домене ==========
+            'underscore in middle of domain' => ['user@exa_mple.com'], // Подчеркивание в середине домена
+            'underscore in domain name' => ['user@domain_name.com'], // Подчеркивание в имени домена
+            'underscore in subdomain' => ['user@my_subdomain.domain.com'], // Подчеркивание в поддомене
             'underscore in domain' => ['user@_domain.com'], // Домен начинается с подчеркивания
             'underscore in domain part' => ['user@domain_.com'], // Подчеркивание в части домена
             'underscore before tld' => ['user@domain._com'], // Подчеркивание перед TLD
@@ -168,11 +193,15 @@ class EmailValidateTest extends TestCase
             'with colon' => ['use:r@domain.com'],
             'with semicolon' => ['use;r@domain.com'],
             'with double quote' => ['use""r@domain.com'],
+            'with single double quote' => ['use"r@domain.com'],
             'with backtick' => ['use`r@domain.com'],
+            'with tilde' => ['use~r@domain.com'],
             'with question' => ['user?name@domain.com'],
+            'with equals' => ['use=r@domain.com'],
 
             // ========== Запрещенные символы в домене ==========
             'plus in domain' => ['user@do+main.com'], // Плюс в домене ЗАПРЕЩЕН
+            'apostrophe in domain' => ["user@dom'ain.com"], // Апостроф в домене ЗАПРЕЩЕН
 
             // ========== Пробелы ==========
             'space in local' => ['use r@domain.com'],
@@ -205,6 +234,28 @@ class EmailValidateTest extends TestCase
             'local too long' => [str_repeat('a', 65).'@domain.com'], // 65 символов в локальной части
             'local 65 chars specific' => ['user567890123456789012345678901234567890123456789012345678901234567890@domain.ru'], // 65 символов
             'domain too long' => ['a@'.str_repeat('b', 250).'.com'], // 254 символа в домене (250+4)
+            'tld 64 chars' => ['user@domain.'.str_repeat('a', 64)],
+        ];
+    }
+
+    /**
+     * Провайдер нестроковых значений (не должны вызывать TypeError / 500)
+     *
+     * @return array<string, array{0: mixed}>
+     */
+    public static function nonStringValuesProvider(): array
+    {
+        return [
+            'array with email' => [['user@example.com']],
+            'empty array' => [[]],
+            'associative array' => [['email' => 'user@example.com']],
+            'stdClass object' => [new stdClass],
+            'object with property' => [(object) ['email' => 'user@example.com']],
+            'integer' => [12345],
+            'float' => [12.34],
+            'boolean true' => [true],
+            'boolean false' => [false],
+            'null' => [null],
         ];
     }
 
@@ -224,6 +275,15 @@ class EmailValidateTest extends TestCase
     {
         $validator = new EmailValidate;
         $this->assertInvalid($validator, $email);
+    }
+
+    /**
+     * @dataProvider nonStringValuesProvider
+     */
+    public function test_non_string_values(mixed $value): void
+    {
+        $validator = new EmailValidate;
+        $this->assertInvalid($validator, $value);
     }
 
     /**

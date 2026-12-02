@@ -14,6 +14,12 @@ class NameValidate implements ValidationRule
      */
     public function validate(string $attribute, mixed $value, Closure $fail): void
     {
+        if (! is_string($value)) {
+            $fail($attribute, __('support::support.validate.errors.name.invalid_characters'));
+
+            return;
+        }
+
         // Обрезаем пробелы по краям
         $trimmedValue = trim($value);
 
@@ -26,8 +32,8 @@ class NameValidate implements ValidationRule
             return;
         }
 
-        // Проверка: не должно быть только пробелов, дефисов или апострофов
-        if (preg_match('/^[\s\'\-]+$/', $trimmedValue)) {
+        // Проверка: не должно быть пустой строкой или только пробелов, дефисов или апострофов
+        if ($trimmedValue === '' || preg_match('/^[\s\'\-]+$/', $trimmedValue)) {
             $fail($attribute, __('support::support.validate.errors.name.empty'));
 
             return;

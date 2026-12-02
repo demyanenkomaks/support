@@ -7,6 +7,7 @@ namespace Maksde\Support\Tests\Unit;
 use Illuminate\Translation\PotentiallyTranslatedString;
 use Maksde\Support\Contracts\Validation\PhoneInternationalValidate;
 use Maksde\Support\Tests\TestCase;
+use stdClass;
 
 class PhoneInternationalValidateTest extends TestCase
 {
@@ -76,6 +77,28 @@ class PhoneInternationalValidateTest extends TestCase
             'with dashes' => ['+1-202-555-1234'],
             'with brackets' => ['+1(202)555-1234'],
             'letters' => ['+1202555123a'],
+        ];
+    }
+
+    /**
+     * @dataProvider nonStringValuesProvider
+     */
+    public function test_non_string_values(mixed $value): void
+    {
+        $this->assertInvalid($this->validator, $value);
+    }
+
+    /**
+     * @return array<string, array{0: mixed}>
+     */
+    public static function nonStringValuesProvider(): array
+    {
+        return [
+            'array' => [['+12025551234']],
+            'object' => [new stdClass],
+            'integer' => [12025551234],
+            'boolean' => [true],
+            'null' => [null],
         ];
     }
 }

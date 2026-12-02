@@ -14,7 +14,7 @@ class DomainZone
      */
     public static function isValidTLD(string $tld): bool
     {
-        return in_array(strtolower($tld), self::$tlds, true);
+        return in_array(mb_strtolower($tld, 'UTF-8'), self::$tlds, true);
     }
 
     /** @var list<string> Список доменных зон верхнего уровня (TLD) */

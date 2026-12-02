@@ -8,6 +8,7 @@ use DateTime;
 use Illuminate\Translation\PotentiallyTranslatedString;
 use Maksde\Support\Contracts\Validation\DateTimeValidate;
 use Maksde\Support\Tests\TestCase;
+use stdClass;
 
 class DateTimeValidateTest extends TestCase
 {
@@ -187,6 +188,28 @@ class DateTimeValidateTest extends TestCase
             'letters' => ['abcd-ef-gh ij:kl:mn', 'datetime.format'],
             'incomplete' => ['2025-04-16 14:30', 'datetime.format'],
             'empty' => ['', 'datetime.format'],
+        ];
+    }
+
+    /**
+     * @dataProvider nonStringValuesProvider
+     */
+    public function test_non_string_values(mixed $value): void
+    {
+        $this->assertInvalid(new DateTimeValidate, $value, 'datetime.format');
+    }
+
+    /**
+     * @return array<string, array{0: mixed}>
+     */
+    public static function nonStringValuesProvider(): array
+    {
+        return [
+            'array' => [['2025-04-16 14:30:45']],
+            'object' => [new stdClass],
+            'integer' => [20250416],
+            'boolean' => [true],
+            'null' => [null],
         ];
     }
 }

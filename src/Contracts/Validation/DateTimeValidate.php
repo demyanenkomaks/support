@@ -33,6 +33,12 @@ class DateTimeValidate implements ValidationRule
     {
         $format = Config::get('support.validate.format.datetime', 'Y-m-d H:i:s');
 
+        if (! is_string($value)) {
+            $fail($attribute, __('support::support.validate.errors.datetime.format', ['format' => $format]));
+
+            return;
+        }
+
         // Обрезаем пробелы по краям
         $trimmedValue = trim($value);
 

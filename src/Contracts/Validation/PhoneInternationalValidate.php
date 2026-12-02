@@ -14,6 +14,12 @@ class PhoneInternationalValidate implements ValidationRule
      */
     public function validate(string $attribute, mixed $value, Closure $fail): void
     {
+        if (! is_string($value)) {
+            $fail($attribute, __('support::support.validate.errors.phone_international.format'));
+
+            return;
+        }
+
         $minDigits = config('support.validate.length.phone_international_min', 7);
         $maxDigits = config('support.validate.length.phone_international_max', 15);
 

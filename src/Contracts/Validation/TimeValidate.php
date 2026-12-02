@@ -33,6 +33,12 @@ class TimeValidate implements ValidationRule
     {
         $format = Config::get('support.validate.format.time', 'H:i:s');
 
+        if (! is_string($value)) {
+            $fail($attribute, __('support::support.validate.errors.time.format', ['format' => $format]));
+
+            return;
+        }
+
         // Обрезаем пробелы по краям
         $trimmedValue = trim($value);
 

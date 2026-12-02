@@ -7,6 +7,7 @@ namespace Maksde\Support\Tests\Unit;
 use Illuminate\Translation\PotentiallyTranslatedString;
 use Maksde\Support\Contracts\Validation\NameValidate;
 use Maksde\Support\Tests\TestCase;
+use stdClass;
 
 class NameValidateTest extends TestCase
 {
@@ -77,6 +78,28 @@ class NameValidateTest extends TestCase
             'only apostrophes' => ["'''"],
             'too long' => [str_repeat('а', 51)],
             'empty' => [''],
+        ];
+    }
+
+    /**
+     * @dataProvider nonStringValuesProvider
+     */
+    public function test_non_string_values(mixed $value): void
+    {
+        $this->assertInvalid($this->validator, $value);
+    }
+
+    /**
+     * @return array<string, array{0: mixed}>
+     */
+    public static function nonStringValuesProvider(): array
+    {
+        return [
+            'array' => [['Алексей']],
+            'object' => [new stdClass],
+            'integer' => [12345],
+            'boolean' => [true],
+            'null' => [null],
         ];
     }
 }
